@@ -133,7 +133,7 @@ on:
     - cron: "0 * * * *"
 jobs:
   repo:
-    uses: SayukiDev/ArchBuilder/.github/workflows/build-repo.yml@main
+    uses: SayukiDev/ArchBuilder/.github/workflows/build-repo.yml@master
     permissions:
       contents: read
       pages: write
