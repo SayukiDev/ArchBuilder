@@ -147,6 +147,7 @@ jobs:
 |---|---|---|---|
 | `config` | 入力 | `sources.json` | 取得元の JSON のパス |
 | `deploy` | 入力 | `true` | `false` ならアーティファクトを作るだけで公開しない |
+| `force` | 入力 | `false` | `true` なら `versions` を見ずに全部作り直して公開する |
 | `builder_repository` | 入力 | `SayukiDev/ArchBuilder` | ArchBuilder の取得元 |
 | `builder_version` | 入力 | `latest` | 使う ArchBuilder のリリースのタグ |
 | `gpg_private_key` | シークレット | なし | 署名用の秘密鍵 (パスフレーズなし) |

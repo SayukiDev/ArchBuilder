@@ -36,6 +36,10 @@ on:
         description: GitHub Pages に公開する。false ならアーティファクトを作るだけ
         type: boolean
         default: true
+      force:
+        description: sources.json の versions を見ずに全部作り直して公開する
+        type: boolean
+        default: false
       builder_repository:
         description: ArchBuilder のリポジトリー
         type: string
@@ -105,9 +109,12 @@ jobs:
         id: build
         env:
           CONFIG: ${{ inputs.config }}
+          FORCE: ${{ inputs.force }}
           GITHUB_TOKEN: ${{ secrets.token || github.token }}
         run: |
-          "$RUNNER_TEMP/archbuilder" -config "$CONFIG" -output "$RUNNER_TEMP/site"
+          args=()
+          if [ "$FORCE" = true ]; then args=(-force); fi
+          "$RUNNER_TEMP/archbuilder" -config "$CONFIG" -output "$RUNNER_TEMP/site" "${args[@]}"
 
       # 変更がなければ何も作られていないので、公開もしない (前回の公開がそのまま残る)。
       - uses: actions/upload-pages-artifact@v5
