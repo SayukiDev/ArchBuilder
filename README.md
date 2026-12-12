@@ -10,17 +10,20 @@ GitHub のリリースからパッケージを集めて、pacman のリポジト
 
 ## 使い方
 
-Go が必要です。`repo-add` などの Arch のツールは要りません (署名するときだけ `gpg` が要ります)。
+[リリース](https://github.com/SayukiDev/ArchBuilder/releases)に Linux 用のバイナリ (`archbuilder-linux-amd64` / `archbuilder-linux-arm64`) があります。
+ソースから動かす場合は Go が必要です。
+どちらでも `repo-add` などの Arch のツールは要りません (署名するときだけ `gpg` が要ります)。
 
 ```sh
 cp sources.json.example sources.json   # 取得元を書く
-go run .                               # public/ にリポジトリーができる
+go run .                               # public/ にリポジトリーができる (バイナリなら ./archbuilder-linux-amd64)
 ```
 
 | オプション | 既定値 | 内容 |
 |---|---|---|
 | `-config` | `sources.json` | 取得元を定義した JSON |
 | `-output` | (設定の `output`) | リポジトリーを作るディレクトリ |
+| `-version` | | バージョンを表示して終わる |
 
 環境変数 `GITHUB_TOKEN` か `GH_TOKEN` があれば GitHub の API に使います。
 なくても動きますが、レート制限が厳しくなります。
@@ -90,7 +93,7 @@ Server = https://example.com/$arch
 ## GitHub Actions
 
 他のリポジトリーから呼び出せるワークフローがあります。
-呼び出し側の `sources.json` を読んでリポジトリーを作り、GitHub Pages に公開します。
+ArchBuilder のリリースからバイナリを取得し、呼び出し側の `sources.json` を読んでリポジトリーを作り、GitHub Pages に公開します。
 
 1. 呼び出し側のリポジトリーに `sources.json` を置く
 2. Settings > Pages > Source を「GitHub Actions」にする
@@ -119,12 +122,20 @@ jobs:
 | `config` | 入力 | `sources.json` | 取得元の JSON のパス |
 | `deploy` | 入力 | `true` | `false` ならアーティファクトを作るだけで公開しない |
 | `builder_repository` | 入力 | `SayukiDev/ArchBuilder` | ArchBuilder の取得元 |
-| `builder_ref` | 入力 | `main` | ArchBuilder のブランチ・タグ・コミット |
+| `builder_version` | 入力 | `latest` | 使う ArchBuilder のリリースのタグ |
 | `gpg_private_key` | シークレット | なし | 署名用の秘密鍵 (パスフレーズなし) |
 | `token` | シークレット | なし | 非公開リポジトリーから集めるときだけ必要 |
 
 ワークフローでは設定の `output` は使われず、作ったものがそのまま Pages のルートになります
 (`Server = https://<owner>.github.io/<repo>/$arch`)。
+
+## リリース
+
+`v*` のタグを push すると、`.github/workflows/release.yml` がテストとビルドをしてリリースを作ります。
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
 
 ## ライセンス
 

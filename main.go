@@ -18,11 +18,19 @@ import (
 	"ArchBuilder/internal/repo"
 )
 
+// version はリリースのビルドで -ldflags "-X main.version=..." から入る。
+var version = "dev"
+
 func main() {
 	log.SetFlags(0)
 	configPath := flag.String("config", "sources.json", "取得元を定義した JSON")
 	output := flag.String("output", "", "リポジトリーを作るディレクトリ (設定の output より優先)")
+	showVersion := flag.Bool("version", false, "バージョンを表示して終わる")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("archbuilder", version)
+		return
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()

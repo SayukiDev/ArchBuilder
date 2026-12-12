@@ -38,10 +38,10 @@ on:
         description: ArchBuilder のリポジトリー
         type: string
         default: SayukiDev/ArchBuilder
-      builder_ref:
-        description: ArchBuilder のブランチ・タグ・コミット
+      builder_version:
+        description: 使う ArchBuilder のリリースのタグ。latest なら最新
         type: string
-        default: main
+        default: latest
     secrets:
       gpg_private_key:
         description: 署名に使う秘密鍵 (gpg --armor --export-secret-keys の出力、パスフレーズなし)
@@ -67,21 +67,26 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v7
 
-      - name: Checkout ArchBuilder
-        uses: actions/checkout@v7
-        with:
-          repository: ${{ inputs.builder_repository }}
-          ref: ${{ inputs.builder_ref }}
-          path: .archbuilder
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: .archbuilder/go.mod
-          cache-dependency-path: .archbuilder/go.sum
-
-      - name: Build ArchBuilder
-        working-directory: .archbuilder
-        run: go build -o "$RUNNER_TEMP/archbuilder" .
+      - name: Download ArchBuilder
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILDER_REPOSITORY: ${{ inputs.builder_repository }}
+          BUILDER_VERSION: ${{ inputs.builder_version }}
+        run: |
+          case "$RUNNER_ARCH" in
+            X64) arch=amd64 ;;
+            ARM64) arch=arm64 ;;
+            *) echo "unsupported runner architecture: $RUNNER_ARCH" >&2; exit 1 ;;
+          esac
+          tag=()
+          if [ "$BUILDER_VERSION" != latest ]; then tag=("$BUILDER_VERSION"); fi
+          mkdir "$RUNNER_TEMP/archbuilder-dl"
+          cd "$RUNNER_TEMP/archbuilder-dl"
+          gh release download "${tag[@]}" --repo "$BUILDER_REPOSITORY" \
+            --pattern "archbuilder-linux-$arch" --pattern sha256sums.txt
+          sha256sum --check --ignore-missing --strict sha256sums.txt
+          install -m 755 "archbuilder-linux-$arch" "$RUNNER_TEMP/archbuilder"
+          "$RUNNER_TEMP/archbuilder" -version
 
       - name: Import GPG key
         env:
