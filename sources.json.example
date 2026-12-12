@@ -1,0 +1,10 @@
+{
+  "output": "public",
+  "cache": "",
+  "gpg_key": "",
+  "name": "example",
+  "sources": [
+    { "repo": "owner/project", "tag": "latest", "from": "arch" },
+    { "repo": "owner/deb-only-project", "tag": "v1.0.0", "from": "deb", "depends": ["glibc", "gtk4"], "include": "", "exclude": "" }
+  ]
+}

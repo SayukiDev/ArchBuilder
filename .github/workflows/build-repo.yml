@@ -1,0 +1,118 @@
+# 他のリポジトリーから呼び出して使う再利用可能ワークフロー。
+# 呼び出し側の sources.json を読んで pacman のリポジトリーを作り、GitHub Pages に公開する。
+#
+# 呼び出し側の準備:
+#   1. sources.json を置く (このリポジトリーの sources.json.example を参照)
+#   2. Settings > Pages > Source を "GitHub Actions" にする
+#   3. 次のようなワークフローを置く
+#
+#     name: Package repository
+#     on:
+#       workflow_dispatch:
+#       schedule:
+#         - cron: "0 * * * *"
+#     jobs:
+#       repo:
+#         uses: SayukiDev/ArchBuilder/.github/workflows/build-repo.yml@main
+#         permissions:
+#           contents: read
+#           pages: write
+#           id-token: write
+#         # 署名する場合 (sources.json の gpg_key に鍵の ID かメールアドレスも書く)
+#         # secrets:
+#         #   gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+name: Build package repository
+
+on:
+  workflow_call:
+    inputs:
+      config:
+        description: 取得元を定義した JSON (呼び出し側リポジトリーの中のパス)
+        type: string
+        default: sources.json
+      deploy:
+        description: GitHub Pages に公開する。false ならアーティファクトを作るだけ
+        type: boolean
+        default: true
+      builder_repository:
+        description: ArchBuilder のリポジトリー
+        type: string
+        default: SayukiDev/ArchBuilder
+      builder_ref:
+        description: ArchBuilder のブランチ・タグ・コミット
+        type: string
+        default: main
+    secrets:
+      gpg_private_key:
+        description: 署名に使う秘密鍵 (gpg --armor --export-secret-keys の出力、パスフレーズなし)
+        required: false
+      token:
+        description: リリースの取得に使うトークン。非公開リポジトリーから集めるときだけ必要
+        required: false
+    outputs:
+      page_url:
+        description: 公開した GitHub Pages の URL
+        value: ${{ jobs.deploy.outputs.page_url }}
+
+concurrency:
+  group: archbuilder-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v7
+
+      - name: Checkout ArchBuilder
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.builder_repository }}
+          ref: ${{ inputs.builder_ref }}
+          path: .archbuilder
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .archbuilder/go.mod
+          cache-dependency-path: .archbuilder/go.sum
+
+      - name: Build ArchBuilder
+        working-directory: .archbuilder
+        run: go build -o "$RUNNER_TEMP/archbuilder" .
+
+      - name: Import GPG key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.gpg_private_key }}
+        if: env.GPG_PRIVATE_KEY != ''
+        run: printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+
+      - name: Build repository
+        env:
+          CONFIG: ${{ inputs.config }}
+          GITHUB_TOKEN: ${{ secrets.token || github.token }}
+        run: |
+          "$RUNNER_TEMP/archbuilder" -config "$CONFIG" -output "$RUNNER_TEMP/site"
+          touch "$RUNNER_TEMP/site/.nojekyll"
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    if: inputs.deploy
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
