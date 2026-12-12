@@ -3,6 +3,8 @@
 #
 # 呼び出し側の準備:
 #   1. sources.json を置く (このリポジトリーの sources.json.example を参照)
+#      "versions": "https://<owner>.github.io/<repo>/versions.json" を書いておくと、
+#      取得元に変更がないときはビルドも公開もしない
 #   2. Settings > Pages > Source を "GitHub Actions" にする
 #   3. 次のようなワークフローを置く
 #
@@ -53,6 +55,9 @@ on:
       page_url:
         description: 公開した GitHub Pages の URL
         value: ${{ jobs.deploy.outputs.page_url }}
+      changed:
+        description: リポジトリーを作り直したら true。sources.json の versions で変更なしと分かったら false
+        value: ${{ jobs.build.outputs.changed }}
 
 concurrency:
   group: archbuilder-pages
@@ -63,6 +68,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      changed: ${{ steps.build.outputs.changed }}
     steps:
       - name: Checkout sources
         uses: actions/checkout@v7
@@ -95,19 +102,21 @@ jobs:
         run: printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
 
       - name: Build repository
+        id: build
         env:
           CONFIG: ${{ inputs.config }}
           GITHUB_TOKEN: ${{ secrets.token || github.token }}
         run: |
           "$RUNNER_TEMP/archbuilder" -config "$CONFIG" -output "$RUNNER_TEMP/site"
-          touch "$RUNNER_TEMP/site/.nojekyll"
 
+      # 変更がなければ何も作られていないので、公開もしない (前回の公開がそのまま残る)。
       - uses: actions/upload-pages-artifact@v5
+        if: steps.build.outputs.changed == 'true'
         with:
           path: ${{ runner.temp }}/site
 
   deploy:
-    if: inputs.deploy
+    if: inputs.deploy && needs.build.outputs.changed == 'true'
     needs: build
     runs-on: ubuntu-latest
     permissions:

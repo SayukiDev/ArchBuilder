@@ -23,6 +23,7 @@ go run .                               # public/ にリポジトリーができ�
 |---|---|---|
 | `-config` | `sources.json` | 取得元を定義した JSON |
 | `-output` | (設定の `output`) | リポジトリーを作るディレクトリ |
+| `-force` | | バージョン情報を見ずに全部作り直す |
 | `-version` | | バージョンを表示して終わる |
 
 環境変数 `GITHUB_TOKEN` か `GH_TOKEN` があれば GitHub の API に使います。
@@ -32,6 +33,7 @@ go run .                               # public/ にリポジトリーができ�
 
 ```
 public/
+  versions.json
   x86_64/   <name>.db  <name>.files  *.pkg.tar.zst
   aarch64/  <name>.db  <name>.files  *.pkg.tar.zst
 ```
@@ -52,6 +54,7 @@ Server = https://example.com/$arch
 {
   "output": "public",
   "cache": "",
+  "versions": "public/versions.json",
   "gpg_key": "",
   "name": "example",
   "sources": [
@@ -65,6 +68,7 @@ Server = https://example.com/$arch
 |---|---|
 | `output` | リポジトリーを作るディレクトリ。既定は `public` |
 | `cache` | ダウンロードしたパッケージの置き場。空なら `~/.cache/archbuilder` |
+| `versions` | 前回のバージョン情報の場所 (ファイルのパスか URL)。空なら毎回すべて作り直す。下の「バージョン情報」を参照 |
 | `gpg_key` | 鍵の ID かメールアドレス。指定するとパッケージとデータベースに署名し、公開鍵を `key.asc` に書き出す |
 | `name` | リポジトリー名 (`pacman.conf` の `[name]`) |
 | `sources[].repo` | 取得元のリポジトリー (`owner/name`) |
@@ -78,6 +82,28 @@ Server = https://example.com/$arch
 - リポジトリーに入るのは 1 つの取得元につき 1 つのリリースだけです。前の版は実行のたびに出力先から消えます。
 - 同じ名前のパッケージが複数の取得元から来るとエラーで止まります。
 - `<name>.db` はシンボリックリンクではなく実ファイルです (静的ホスティングでも動くようにするため)。
+
+## バージョン情報
+
+リポジトリーを作るたびに、何を入れたかを出力先の `versions.json` に書きます。
+取得元ごとのタグと、パッケージの名前・バージョン・アーキテクチャ・ファイル・SHA-256 が入ります。
+
+設定の `versions` にこのファイルの場所を書くと、次の実行で自動的に見比べます。
+
+- **何も変わっていなければ何もしません。** 出力先には触らず、そのまま終わります。
+- **一部だけ変わっていれば、その取得元だけ取り直します。** 変わっていない取得元は、出力先に残っているパッケージをそのまま使います (出力先にない場合は取り直します)。
+- **`versions` を書かなければ、毎回すべて作り直します。** `-force` を付けたときも同じです。
+
+「変わった」と見なすのは、リリースのタグ、アセットの名前・大きさ・ハッシュ、その取得元の設定のどれかが違うときです。
+リポジトリー名、`gpg_key`、ArchBuilder 自体のバージョンが変わったときは、すべて作り直します。
+前回のファイルが読めないとき (初回など) も、すべて作り直します。
+
+場所は使い方に合わせて書きます。
+
+| 使い方 | `versions` |
+|---|---|
+| 手元で同じ出力先に作り続ける | `public/versions.json` (出力先の中のファイル) |
+| GitHub Pages に公開する | `https://<owner>.github.io/<repo>/versions.json` (公開済みのもの) |
 
 ## deb からの変換
 
@@ -125,6 +151,9 @@ jobs:
 | `builder_version` | 入力 | `latest` | 使う ArchBuilder のリリースのタグ |
 | `gpg_private_key` | シークレット | なし | 署名用の秘密鍵 (パスフレーズなし) |
 | `token` | シークレット | なし | 非公開リポジトリーから集めるときだけ必要 |
+
+`sources.json` の `versions` に公開先の `versions.json` の URL を書いておくと、取得元に変更がないときはビルドも公開もせずに終わります。
+作り直したかどうかは出力 `changed` (`true` / `false`) で、公開先の URL は出力 `page_url` で受け取れます。
 
 ワークフローでは設定の `output` は使われず、作ったものがそのまま Pages のルートになります
 (`Server = https://<owner>.github.io/<repo>/$arch`)。

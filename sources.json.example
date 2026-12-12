@@ -1,6 +1,7 @@
 {
   "output": "public",
   "cache": "",
+  "versions": "public/versions.json",
   "gpg_key": "",
   "name": "example",
   "sources": [

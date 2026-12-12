@@ -15,6 +15,10 @@ type Config struct {
 	Output string `json:"output"`
 	// Cache はダウンロードしたパッケージの置き場。空ならユーザーのキャッシュディレクトリ。
 	Cache string `json:"cache"`
+	// Versions は前回のバージョン情報 (出力先に書かれる versions.json) の場所。ファイルのパスか URL。
+	// 指定すると、変わっていない取得元は作り直さず、何も変わっていなければ何もしない。
+	// 空なら毎回すべて作り直す。
+	Versions string `json:"versions"`
 	// GPGKey を指定すると gpg でパッケージとデータベースに署名する。
 	GPGKey string `json:"gpg_key"`
 	// Name は pacman.conf の [name] になるリポジトリー名。
